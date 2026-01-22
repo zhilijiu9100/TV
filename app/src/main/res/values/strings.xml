@@ -18,6 +18,7 @@
     <string name="detail_actor">Actor: <xliff:g name="name">%s</xliff:g></string>
     <string name="detail_content">Summary: <xliff:g name="name">%s</xliff:g></string>
     <string name="detail_desc">Summary</string>
+    <string name="detail_recommend">Related Recommendations</string>
 
     <!-- Keep -->
     <string name="keep">Keep</string>
@@ -85,6 +86,9 @@
     <string name="setting_choose">Choose</string>
     <string name="setting_off">Off</string>
     <string name="setting_on">On</string>
+    <string name="setting_back_behavior">Back behavior</string>
+    <string name="setting_back_to_list">Back to list</string>
+    <string name="setting_back_to_previous">Back to previous</string>
 
     <!-- Backup & Restore -->
     <string name="restore_select">Select backup</string>

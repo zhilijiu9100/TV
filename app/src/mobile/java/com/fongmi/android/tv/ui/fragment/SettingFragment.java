@@ -101,6 +101,15 @@ public class SettingFragment extends BaseFragment implements ConfigCallback, Sit
         mBinding.dohText.setText(getDohList()[getDohIndex()]);
         mBinding.incognitoText.setText(getSwitch(Setting.isIncognito()));
         mBinding.sizeText.setText((size = ResUtil.getStringArray(R.array.select_size))[Setting.getSize()]);
+        setBackBehaviorText();
+    }
+
+    private void setBackBehaviorText() {
+        String[] options = new String[]{
+            getString(R.string.setting_back_to_list),
+            getString(R.string.setting_back_to_previous)
+        };
+        mBinding.backBehaviorText.setText(options[Setting.getBackBehavior()]);
     }
 
     private void setCacheText() {
@@ -119,6 +128,7 @@ public class SettingFragment extends BaseFragment implements ConfigCallback, Sit
         mBinding.live.setOnClickListener(this::onLive);
         mBinding.wall.setOnClickListener(this::onWall);
         mBinding.size.setOnClickListener(this::setSize);
+        mBinding.backBehavior.setOnClickListener(this::setBackBehavior);
         mBinding.cache.setOnClickListener(this::onCache);
         mBinding.backup.setOnClickListener(this::onBackup);
         mBinding.player.setOnClickListener(this::onPlayer);
@@ -280,6 +290,18 @@ public class SettingFragment extends BaseFragment implements ConfigCallback, Sit
             mBinding.sizeText.setText(size[which]);
             Setting.putSize(which);
             RefreshEvent.size();
+            dialog.dismiss();
+        }).show();
+    }
+
+    private void setBackBehavior(View view) {
+        String[] options = new String[]{
+            getString(R.string.setting_back_to_list),
+            getString(R.string.setting_back_to_previous)
+        };
+        new MaterialAlertDialogBuilder(requireActivity()).setTitle(R.string.setting_back_behavior).setNegativeButton(R.string.dialog_negative, null).setSingleChoiceItems(options, Setting.getBackBehavior(), (dialog, which) -> {
+            Setting.putBackBehavior(which);
+            setBackBehaviorText();
             dialog.dismiss();
         }).show();
     }

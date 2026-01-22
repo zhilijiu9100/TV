@@ -66,6 +66,14 @@ public class Setting {
         Prefers.put("reset", reset);
     }
 
+    public static int getBackBehavior() {
+        return Prefers.getInt("back_behavior", 1);
+    }
+
+    public static void putBackBehavior(int behavior) {
+        Prefers.put("back_behavior", behavior);
+    }
+
     public static int getRender() {
         return Prefers.getInt("render", 0);
     }

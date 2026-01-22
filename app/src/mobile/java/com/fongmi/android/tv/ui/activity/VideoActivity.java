@@ -32,6 +32,7 @@ import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.media3.common.C;
 import androidx.media3.common.Player;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.transition.ChangeBounds;
 import androidx.transition.TransitionManager;
@@ -40,6 +41,7 @@ import androidx.viewbinding.ViewBinding;
 import com.bumptech.glide.request.transition.Transition;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.Constant;
+import com.fongmi.android.tv.Product;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.Setting;
 import com.fongmi.android.tv.api.config.VodConfig;
@@ -52,6 +54,7 @@ import com.fongmi.android.tv.bean.Keep;
 import com.fongmi.android.tv.bean.Parse;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
+import com.fongmi.android.tv.bean.Style;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Track;
 import com.fongmi.android.tv.bean.Vod;
@@ -72,6 +75,7 @@ import com.fongmi.android.tv.ui.adapter.FlagAdapter;
 import com.fongmi.android.tv.ui.adapter.ParseAdapter;
 import com.fongmi.android.tv.ui.adapter.QualityAdapter;
 import com.fongmi.android.tv.ui.adapter.QuickAdapter;
+import com.fongmi.android.tv.ui.adapter.VodAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.base.ViewType;
 import com.fongmi.android.tv.ui.custom.CustomKeyDown;
@@ -84,6 +88,7 @@ import com.fongmi.android.tv.ui.dialog.EpisodeGridDialog;
 import com.fongmi.android.tv.ui.dialog.EpisodeListDialog;
 import com.fongmi.android.tv.ui.dialog.InfoDialog;
 import com.fongmi.android.tv.ui.dialog.ReceiveDialog;
+import com.fongmi.android.tv.ui.activity.SearchActivity;
 import com.fongmi.android.tv.ui.dialog.SubtitleDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
 import com.fongmi.android.tv.utils.Clock;
@@ -109,10 +114,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Stack;
 import java.util.UUID;
 import java.util.regex.Matcher;
 
-public class VideoActivity extends BaseActivity implements Clock.Callback, CustomKeyDown.Listener, TrackDialog.Listener, ControlDialog.Listener, FlagAdapter.OnClickListener, EpisodeAdapter.OnClickListener, QualityAdapter.OnClickListener, QuickAdapter.OnClickListener, ParseAdapter.OnClickListener, CastDialog.Listener, InfoDialog.Listener {
+public class VideoActivity extends BaseActivity implements Clock.Callback, CustomKeyDown.Listener, TrackDialog.Listener, ControlDialog.Listener, FlagAdapter.OnClickListener, EpisodeAdapter.OnClickListener, QualityAdapter.OnClickListener, QuickAdapter.OnClickListener, ParseAdapter.OnClickListener, VodAdapter.OnClickListener, CastDialog.Listener, InfoDialog.Listener {
 
     private ActivityVideoBinding mBinding;
     private ViewGroup.LayoutParams mFrameParams;
@@ -126,6 +132,7 @@ public class VideoActivity extends BaseActivity implements Clock.Callback, Custo
     private ParseAdapter mParseAdapter;
     private SiteViewModel mViewModel;
     private FlagAdapter mFlagAdapter;
+    private VodAdapter mRecommendAdapter;
     private ValueAnimator mAnimator;
     private CustomKeyDown mKeyDown;
     private List<String> mBroken;
@@ -147,6 +154,7 @@ public class VideoActivity extends BaseActivity implements Clock.Callback, Custo
     private Clock mClock;
     private String tag;
     private PiP mPiP;
+    private Stack<PlaybackState> mPlaybackStack;
 
     public static void push(FragmentActivity activity, String text) {
         if (FileChooser.isValid(activity, Uri.parse(text))) file(activity, FileChooser.getPathFromUri(Uri.parse(text)));
@@ -290,6 +298,7 @@ public class VideoActivity extends BaseActivity implements Clock.Callback, Custo
         mR3 = this::setOrient;
         mR4 = this::showEmpty;
         mPiP = new PiP();
+        mPlaybackStack = new Stack<>();
         checkDanmakuImg();
         setRecyclerView();
         setVideoView();
@@ -373,6 +382,11 @@ public class VideoActivity extends BaseActivity implements Clock.Callback, Custo
         mBinding.control.parse.setItemAnimator(null);
         mBinding.control.parse.addItemDecoration(new SpaceItemDecoration(8));
         mBinding.control.parse.setAdapter(mParseAdapter = new ParseAdapter(this, ViewType.DARK));
+        mBinding.recommend.setHasFixedSize(true);
+        mBinding.recommend.setItemAnimator(null);
+        Style recommendStyle = getSite().getStyle(Style.rect());
+        mBinding.recommend.setLayoutManager(new GridLayoutManager(this, Product.getColumn(this, recommendStyle)));
+        mBinding.recommend.setAdapter(mRecommendAdapter = new VodAdapter(this, recommendStyle, Product.getSpec(this, recommendStyle)));
     }
 
     private void setVideoView() {
@@ -443,6 +457,12 @@ public class VideoActivity extends BaseActivity implements Clock.Callback, Custo
         mClock.setCallback(null);
         mPlayers.reset();
         mPlayers.stop();
+        mPlayers.clear();
+        mPlayers.clearMediaItems();
+        mPlayers.setTag(tag = UUID.randomUUID().toString());
+        if (mAnimator.isRunning()) mAnimator.cancel();
+        mFrameParams.height = ResUtil.dp2px(220);
+        mBinding.video.setLayoutParams(mFrameParams);
         saveHistory();
         getDetail();
     }
@@ -450,7 +470,10 @@ public class VideoActivity extends BaseActivity implements Clock.Callback, Custo
     private void setDetail(Result result) {
         mBinding.swipeLayout.setRefreshing(false);
         if (result.getList().isEmpty()) setEmpty(result.hasMsg());
-        else setDetail(result.getVod());
+        else {
+            setDetail(result.getVod());
+            setRecommend(result.getList());
+        }
         Notify.show(result.getMsg());
     }
 
@@ -489,6 +512,21 @@ public class VideoActivity extends BaseActivity implements Clock.Callback, Custo
         checkFlag(item);
         checkKeepImg();
         updateKeep();
+    }
+
+    private void setRecommend(List<Vod> list) {
+        if (list.size() <= 1) {
+            mBinding.recommendText.setVisibility(View.GONE);
+            mBinding.recommend.setVisibility(View.GONE);
+            return;
+        }
+        List<Vod> recommendList = new ArrayList<>(list.subList(1, list.size()));
+        for (Vod vod : recommendList) {
+            vod.setSite(getSite());
+        }
+        mRecommendAdapter.setItems(recommendList);
+        mBinding.recommendText.setVisibility(View.VISIBLE);
+        mBinding.recommend.setVisibility(View.VISIBLE);
     }
 
     private void setText(TextView view, int resId, String text) {
@@ -594,7 +632,14 @@ public class VideoActivity extends BaseActivity implements Clock.Callback, Custo
     @Override
     public void onItemClick(Vod item) {
         setAutoMode(false);
+        saveCurrentPlaybackState();
         getDetail(item);
+    }
+
+    @Override
+    public boolean onLongClick(Vod item) {
+        SearchActivity.start(this, item.getName());
+        return true;
     }
 
     @Override
@@ -1059,6 +1104,49 @@ public class VideoActivity extends BaseActivity implements Clock.Callback, Custo
         if (mHistory.getPosition() > 0 && mHistory.getDuration() > 0) {
             App.execute(() -> mHistory.merge().save());
         }
+    }
+
+    private void saveCurrentPlaybackState() {
+        if (getId().isEmpty()) return;
+        PlaybackState state = new PlaybackState();
+        state.key = getKey();
+        state.id = getId();
+        state.name = getName();
+        state.pic = getPic();
+        state.mark = getMark();
+        mPlaybackStack.push(state);
+    }
+
+    private void restorePreviousPlaybackState() {
+        if (mPlaybackStack.isEmpty()) return;
+        PlaybackState state = mPlaybackStack.pop();
+        getIntent().putExtra("key", state.key);
+        getIntent().putExtra("id", state.id);
+        getIntent().putExtra("name", state.name);
+        getIntent().putExtra("pic", state.pic);
+        getIntent().putExtra("mark", state.mark);
+        mBinding.swipeLayout.setRefreshing(true);
+        mBinding.swipeLayout.setEnabled(false);
+        mBinding.scroll.scrollTo(0, 0);
+        mClock.setCallback(null);
+        mPlayers.reset();
+        mPlayers.stop();
+        mPlayers.clear();
+        mPlayers.clearMediaItems();
+        mPlayers.setTag(tag = UUID.randomUUID().toString());
+        if (mAnimator.isRunning()) mAnimator.cancel();
+        mFrameParams.height = ResUtil.dp2px(220);
+        mBinding.video.setLayoutParams(mFrameParams);
+        saveHistory();
+        getDetail();
+    }
+
+    private static class PlaybackState {
+        String key;
+        String id;
+        String name;
+        String pic;
+        String mark;
     }
 
     private void updateHistory(Episode item) {
@@ -1649,8 +1737,12 @@ public class VideoActivity extends BaseActivity implements Clock.Callback, Custo
         } else if (isFullscreen() && !isLock()) {
             exitFullscreen();
         } else if (!isLock()) {
-            mViewModel.stopSearch();
-            super.onBackInvoked();
+            if (Setting.getBackBehavior() == 1 && !mPlaybackStack.isEmpty()) {
+                restorePreviousPlaybackState();
+            } else {
+                mViewModel.stopSearch();
+                super.onBackInvoked();
+            }
         }
     }
 

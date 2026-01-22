@@ -12,7 +12,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.fongmi.android.tv"
+        applicationId "com.zlj.android.tv"
         minSdk 24
         //noinspection ExpiredTargetSdkVersion
         targetSdk 28

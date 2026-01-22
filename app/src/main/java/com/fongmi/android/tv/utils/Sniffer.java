@@ -33,8 +33,20 @@ public class Sniffer {
         for (String exclude : rule.getExclude()) if (Pattern.compile(exclude).matcher(url).find()) return false;
         for (String regex : rule.getRegex()) if (url.contains(regex)) return true;
         for (String regex : rule.getRegex()) if (Pattern.compile(regex).matcher(url).find()) return true;
-        if (url.contains("url=http") || url.contains("v=http") || url.contains(".html")) return false;
-        return SNIFFER.matcher(url).find();
+        
+        // 排除统计、广告等URL
+        String host = UrlUtil.host(url);
+        if (host.contains("hm.baidu.com") || host.contains("baidu.com") || 
+            host.contains("google-analytics") || host.contains("analytics") ||
+            url.contains(".gif") || url.contains(".jpg") || url.contains(".png") ||
+            url.contains(".js") || url.contains(".css") || url.contains(".ico")) {
+            return false;
+        }
+        
+        // 只检查URL本身，不检查参数中的内容
+        // 先提取URL路径部分（去掉参数）
+        String path = url.split("\\?")[0].split("#")[0];
+        return SNIFFER.matcher(path).find();
     }
 
     public static List<String> getScript(Uri uri) {

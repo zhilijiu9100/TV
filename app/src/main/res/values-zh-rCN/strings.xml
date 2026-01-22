@@ -1,7 +1,7 @@
 <resources xmlns:xliff="http://schemas.android.com/apk/res-auto">
 
     <!-- App -->
-    <string name="app_name">影视</string>
+    <string name="app_name">小黄</string>
 
     <!-- Live -->
     <string name="live_pass">密码</string>
@@ -18,6 +18,7 @@
     <string name="detail_actor">演员：<xliff:g name="name">%s</xliff:g></string>
     <string name="detail_content">简介：<xliff:g name="name">%s</xliff:g></string>
     <string name="detail_desc">简介</string>
+    <string name="detail_recommend">相关推荐</string>
 
     <!-- Keep -->
     <string name="keep">收藏</string>
@@ -84,6 +85,9 @@
     <string name="setting_choose">选择</string>
     <string name="setting_off">关</string>
     <string name="setting_on">开</string>
+    <string name="setting_back_behavior">返回行为</string>
+    <string name="setting_back_to_list">返回到列表页</string>
+    <string name="setting_back_to_previous">返回到上一个播放页</string>
 
     <!-- Backup & Restore -->
     <string name="restore_select">选择备份</string>

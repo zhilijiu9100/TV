@@ -109,6 +109,15 @@ public class ImgUtil {
         return new RequestListener<>() {
             @Override
             public boolean onLoadFailed(@Nullable GlideException e, Object model, @NonNull Target<Drawable> target, boolean isFirstResource) {
+                            // 简单打印错误信息
+            if (e != null) {
+                System.out.println("图片加载失败 - URL: " + url);
+                System.out.println("错误: " + e.getMessage());
+                e.printStackTrace();
+            } else {
+                System.out.println("图片加载失败 - URL: " + url + ", 错误信息为空");
+            }
+            
                 view.setImageDrawable(getTextDrawable(text, vod));
                 failed.add(url);
                 return true;
